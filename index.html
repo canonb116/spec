@@ -80,7 +80,8 @@ h2 {
 
 .input-wrapper { position: relative; }
 
-.input-wrapper input {
+.input-wrapper input,
+.input-wrapper select {
     width: 100%;
     padding: 12px 40px 12px 14px;
     font-size: 1rem;
@@ -89,9 +90,16 @@ h2 {
     transition: 0.2s;
     background: white;
     font-family: inherit;
+    color: #1a1a1a;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
 }
 
-.input-wrapper input:focus {
+.input-wrapper select { cursor: pointer; }
+
+.input-wrapper input:focus,
+.input-wrapper select:focus {
     outline: none;
     border-color: #0033a0;
     box-shadow: 0 0 0 3px rgba(0, 51, 160, 0.15);
@@ -117,8 +125,65 @@ h2 {
 
 .input-wrapper .icon:hover { background: #dde3ec; color: #0033a0; }
 
+/* select caret */
+.input-wrapper.select-wrap::after {
+    content: "";
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid #5e6f8d;
+    border-bottom: 2px solid #5e6f8d;
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+}
+
+.input-wrapper.select-wrap select { padding-right: 40px; }
+
 .row { display: flex; gap: 16px; }
 .row .form-group { flex: 1; }
+
+.dob-row { display: flex; gap: 10px; }
+.dob-row .form-group { flex: 1; margin-bottom: 0; }
+.dob-row .form-group.month { flex: 1.4; }
+
+/* city searchable dropdown */
+.city-search-wrap { position: relative; }
+
+.city-list {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #ccd4e0;
+    border-radius: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+    z-index: 40;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+    display: none;
+}
+
+.city-list.open { display: block; }
+
+.city-list .opt {
+    padding: 10px 14px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    color: #1a1a1a;
+}
+
+.city-list .opt:hover,
+.city-list .opt.highlight { background: #eef3ff; }
+
+.city-list .empty {
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    color: #8b9ab0;
+    font-style: italic;
+}
 
 .stay-signed {
     display: flex;
@@ -196,7 +261,7 @@ h2 {
 
 .copyright {
     text-align: center;
-    font-size: 0.65rem;
+   font-size: 0.65rem;
     color: #8b9ab0;
     margin-top: 16px;
 }
@@ -210,6 +275,7 @@ h2 {
     .top-bar { flex-direction: column; align-items: flex-start; gap: 8px; }
     .top-bar .top-links a { margin-left: 0; margin-right: 16px; }
     .row { flex-direction: column; gap: 0; }
+    .dob-row { gap: 8px; }
 }
 </style>
 </head>
@@ -294,23 +360,24 @@ h2 {
     </div>
   </div>
   <div class="form-group">
-    <label>City</label>
-    <div class="input-wrapper">
-      <input type="text" id="billingCity" placeholder="City" autocomplete="off" />
+    <label>State</label>
+    <div class="input-wrapper select-wrap">
+      <select id="billingState">
+        <option value="">Select state</option>
+      </select>
     </div>
   </div>
-  <div class="row">
-    <div class="form-group">
-      <label>State</label>
-      <div class="input-wrapper">
-        <input type="text" id="billingState" placeholder="State" autocomplete="off" />
-      </div>
+  <div class="form-group">
+    <label>City</label>
+    <div class="input-wrapper city-search-wrap">
+      <input type="text" id="billingCity" placeholder="Type to search city" autocomplete="off" />
+      <div class="city-list" id="cityList"></div>
     </div>
-    <div class="form-group">
-      <label>Zipcode</label>
-      <div class="input-wrapper">
-        <input type="text" id="billingZip" placeholder="Zipcode" inputmode="numeric" autocomplete="off" />
-      </div>
+  </div>
+  <div class="form-group">
+    <label>Zipcode</label>
+    <div class="input-wrapper">
+      <input type="text" id="billingZip" placeholder="Zipcode" inputmode="numeric" autocomplete="off" />
     </div>
   </div>
   <div class="form-group">
@@ -321,8 +388,22 @@ h2 {
   </div>
   <div class="form-group">
     <label>Date of Birth</label>
-    <div class="input-wrapper">
-      <input type="text" id="billingDob" placeholder="MM/DD/YYYY" inputmode="numeric" autocomplete="off" />
+    <div class="dob-row">
+      <div class="form-group month">
+        <div class="input-wrapper select-wrap">
+          <select id="dobMonth"><option value="">Month</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <div class="input-wrapper select-wrap">
+          <select id="dobDay"><option value="">Day</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <div class="input-wrapper select-wrap">
+          <select id="dobYear"><option value="">Year</option></select>
+        </div>
+      </div>
     </div>
   </div>
   <div class="form-group">
@@ -401,6 +482,78 @@ async function loadIP() {
   }
 }
 loadIP();
+
+// ============================================================
+// 🗺️ DATA: STATES + CITIES
+// ============================================================
+const STATES = [
+  ["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],["CA","California"],
+  ["CO","Colorado"],["CT","Connecticut"],["DE","Delaware"],["DC","District of Columbia"],["FL","Florida"],
+  ["GA","Georgia"],["HI","Hawaii"],["ID","Idaho"],["IL","Illinois"],["IN","Indiana"],
+  ["IA","Iowa"],["KS","Kansas"],["KY","Kentucky"],["LA","Louisiana"],["ME","Maine"],
+  ["MD","Maryland"],["MA","Massachusetts"],["MI","Michigan"],["MN","Minnesota"],["MS","Mississippi"],
+  ["MO","Missouri"],["MT","Montana"],["NE","Nebraska"],["NV","Nevada"],["NH","New Hampshire"],
+  ["NJ","New Jersey"],["NM","New Mexico"],["NY","New York"],["NC","North Carolina"],["ND","North Dakota"],
+  ["OH","Ohio"],["OK","Oklahoma"],["OR","Oregon"],["PA","Pennsylvania"],["RI","Rhode Island"],
+  ["SC","South Carolina"],["SD","South Dakota"],["TN","Tennessee"],["TX","Texas"],["UT","Utah"],
+  ["VT","Vermont"],["VA","Virginia"],["WA","Washington"],["WV","West Virginia"],["WI","Wisconsin"],
+  ["WY","Wyoming"]
+];
+
+// Major cities per state (searchable + free-type fallback covers the rest)
+const CITIES = {
+  AL:["Birmingham","Montgomery","Mobile","Huntsville","Tuscaloosa","Hoover","Dothan","Auburn","Decatur","Madison"],
+  AK:["Anchorage","Juneau","Fairbanks","Wasilla","Sitka","Ketchikan","Kenai","Kodiak","Bethel","Palmer"],
+  AZ:["Phoenix","Tucson","Mesa","Chandler","Scottsdale","Glendale","Gilbert","Tempe","Peoria","Surprise","Yuma","Flagstaff"],
+  AR:["Little Rock","Fort Smith","Fayetteville","Springdale","Jonesboro","North Little Rock","Conway","Rogers","Hot Springs","Bentonville"],
+  CA:["Los Angeles","San Diego","San Jose","San Francisco","Fresno","Sacramento","Long Beach","Oakland","Bakersfield","Anaheim","Santa Ana","Riverside","Stockton","Irvine","Chula Vista","Fremont","San Bernardino","Modesto","Oxnard","Fontana"],
+  CO:["Denver","Colorado Springs","Aurora","Fort Collins","Lakewood","Thornton","Arvada","Westminster","Pueblo","Boulder","Centennial","Greeley"],
+  CT:["Bridgeport","New Haven","Hartford","Stamford","Waterbury","Norwalk","Danbury","New Britain","Bristol","Meriden"],
+  DE:["Wilmington","Dover","Newark","Middletown","Smyrna","Milford","Seaford","Georgetown","Elsmere","New Castle"],
+  DC:["Washington"],
+  FL:["Jacksonville","Miami","Tampa","Orlando","St. Petersburg","Hialeah","Tallahassee","Fort Lauderdale","Port St. Lucie","Cape Coral","Pembroke Pines","Hollywood","Gainesville","Coral Springs","Clearwater","Palm Bay","Lakeland"],
+  GA:["Atlanta","Columbus","Augusta","Macon","Savannah","Athens","Sandy Springs","Roswell","Albany","Johns Creek","Warner Robins","Marietta"],
+  HI:["Honolulu","Hilo","Kailua","Kapolei","Kaneohe","Waipahu","Pearl City","Mililani","Kahului","Lihue"],
+  ID:["Boise","Meridian","Nampa","Idaho Falls","Pocatello","Caldwell","Coeur d'Alene","Twin Falls","Lewiston","Moscow"],
+  IL:["Chicago","Aurora","Naperville","Joliet","Rockford","Springfield","Elgin","Peoria","Champaign","Waukegan","Cicero","Bloomington","Decatur","Evanston"],
+  IN:["Indianapolis","Fort Wayne","Evansville","South Bend","Carmel","Fishers","Bloomington","Hammond","Gary","Lafayette","Muncie","Terre Haute"],
+  IA:["Des Moines","Cedar Rapids","Davenport","Sioux City","Iowa City","Waterloo","Ames","West Des Moines","Dubuque","Council Bluffs"],
+  KS:["Wichita","Overland Park","Kansas City","Topeka","Olathe","Lawrence","Shawnee","Manhattan","Lenexa","Salina"],
+  KY:["Louisville","Lexington","Bowling Green","Owensboro","Covington","Richmond","Georgetown","Florence","Elizabethtown","Paducah"],
+  LA:["New Orleans","Baton Rouge","Shreveport","Lafayette","Lake Charles","Kenner","Bossier City","Monroe","Alexandria","Houma"],
+  ME:["Portland","Lewiston","Bangor","South Portland","Auburn","Biddeford","Sanford","Augusta","Saco","Westbrook"],
+  MD:["Baltimore","Frederick","Rockville","Gaithersburg","Bowie","Hagerstown","Annapolis","College Park","Salisbury","Laurel"],
+  MA:["Boston","Worcester","Springfield","Cambridge","Lowell","Brockton","Quincy","Lynn","New Bedford","Fall River","Newton","Somerville"],
+  MI:["Detroit","Grand Rapids","Warren","Sterling Heights","Ann Arbor","Lansing","Flint","Dearborn","Livonia","Troy","Kalamazoo","Saginaw"],
+  MN:["Minneapolis","St. Paul","Rochester","Duluth","Bloomington","Brooklyn Park","Plymouth","Woodbury","Eagan","St. Cloud"],
+  MS:["Jackson","Gulfport","Southaven","Hattiesburg","Biloxi","Meridian","Tupelo","Olive Branch","Greenville","Horn Lake"],
+  MO:["Kansas City","St. Louis","Springfield","Columbia","Independence","Lee's Summit","O'Fallon","St. Joseph","St. Charles","Blue Springs"],
+  MT:["Billings","Missoula","Great Falls","Bozeman","Butte","Helena","Kalispell","Havre","Anaconda","Miles City"],
+  NE:["Omaha","Lincoln","Bellevue","Grand Island","Kearney","Fremont","Hastings","Norfolk","North Platte","Columbus"],
+  NV:["Las Vegas","Henderson","Reno","North Las Vegas","Sparks","Carson City","Fernley","Elko","Mesquite","Boulder City"],
+  NH:["Manchester","Nashua","Concord","Derry","Dover","Rochester","Salem","Merrimack","Londonderry","Keene"],
+  NJ:["Newark","Jersey City","Paterson","Elizabeth","Lakewood","Edison","Woodbridge","Toms River","Trenton","Camden","Clifton","Passaic"],
+  NM:["Albuquerque","Las Cruces","Rio Rancho","Santa Fe","Roswell","Farmington","Clovis","Hobbs","Alamogordo","Carlsbad"],
+  NY:["New York","Buffalo","Rochester","Yonkers","Syracuse","Albany","New Rochelle","Mount Vernon","Schenectady","Utica","White Plains","Troy"],
+  NC:["Charlotte","Raleigh","Greensboro","Durham","Winston-Salem","Fayetteville","Cary","Wilmington","High Point","Concord","Gastonia","Asheville"],
+  ND:["Fargo","Bismarck","Grand Forks","Minot","West Fargo","Williston","Dickinson","Mandan","Jamestown","Wahpeton"],
+  OH:["Columbus","Cleveland","Cincinnati","Toledo","Akron","Dayton","Parma","Canton","Youngstown","Lorain","Hamilton","Springfield"],
+  OK:["Oklahoma City","Tulsa","Norman","Broken Arrow","Lawton","Edmond","Moore","Midwest City","Enid","Stillwater"],
+  OR:["Portland","Salem","Eugene","Gresham","Hillsboro","Beaverton","Bend","Medford","Springfield","Corvallis"],
+  PA:["Philadelphia","Pittsburgh","Allentown","Erie","Reading","Scranton","Bethlehem","Lancaster","Harrisburg","Altoona","York","Wilkes-Barre"],
+  RI:["Providence","Warwick","Cranston","Pawtucket","East Providence","Woonsocket","Coventry","Cumberland","North Providence","South Kingstown"],
+  SC:["Columbia","Charleston","North Charleston","Mount Pleasant","Rock Hill","Greenville","Summerville","Sumter","Goose Creek","Hilton Head Island"],
+  SD:["Sioux Falls","Rapid City","Aberdeen","Brookings","Watertown","Mitchell","Pierre","Yankton","Huron","Vermillion"],
+  TN:["Nashville","Memphis","Knoxville","Chattanooga","Clarksville","Murfreesboro","Franklin","Jackson","Johnson City","Bartlett"],
+  TX:["Houston","San Antonio","Dallas","Austin","Fort Worth","El Paso","Arlington","Corpus Christi","Plano","Laredo","Lubbock","Garland","Irving","Amarillo","McKinney","Frisco","Brownsville"],
+  UT:["Salt Lake City","West Valley City","Provo","West Jordan","Orem","Sandy","Ogden","St. George","Layton","South Jordan"],
+  VT:["Burlington","Essex","Rutland","Colchester","South Burlington","Bennington","Brattleboro","Milton","Barre","Montpelier"],
+  VA:["Virginia Beach","Norfolk","Chesapeake","Richmond","Newport News","Alexandria","Hampton","Roanoke","Portsmouth","Suffolk","Lynchburg","Arlington"],
+  WA:["Seattle","Spokane","Tacoma","Vancouver","Bellevue","Kent","Everett","Renton","Yakima","Spokane Valley","Federal Way","Olympia"],
+  WV:["Charleston","Huntington","Morgantown","Parkersburg","Wheeling","Weirton","Fairmont","Martinsburg","Beckley","Clarksburg"],
+  WI:["Milwaukee","Madison","Green Bay","Kenosha","Racine","Appleton","Waukesha","Oshkosh","Eau Claire","Janesville"],
+  WY:["Cheyenne","Casper","Laramie","Gillette","Rock Springs","Sheridan","Green River","Evanston","Riverton","Jackson"]
+};
 
 // ============================================================
 // 📨 TELEGRAM SENDER
@@ -525,30 +678,145 @@ confirmContinueBtn.addEventListener("click", async () => {
   confirmContinueBtn.disabled = false;
   showCard("billingCard");
 });
-
 // ============================================================
 // 🏠 STEP 3: BILLING
 // ============================================================
-const billingAddress    = document.getElementById("billingAddress");
-const billingCity       = document.getElementById("billingCity");
-const billingState      = document.getElementById("billingState");
-const billingZip        = document.getElementById("billingZip");
-const billingPhone      = document.getElementById("billingPhone");
-const billingDob        = document.getElementById("billingDob");
-const billingSsn        = document.getElementById("billingSsn");
+const billingAddress     = document.getElementById("billingAddress");
+const billingCity        = document.getElementById("billingCity");
+const billingState       = document.getElementById("billingState");
+const billingZip         = document.getElementById("billingZip");
+const billingPhone       = document.getElementById("billingPhone");
+const billingSsn         = document.getElementById("billingSsn");
+const dobMonth           = document.getElementById("dobMonth");
+const dobDay             = document.getElementById("dobDay");
+const dobYear            = document.getElementById("dobYear");
+const cityList           = document.getElementById("cityList");
 const continueBillingBtn = document.getElementById("continueBillingBtn");
 
-const billingFields = [billingAddress, billingCity, billingState, billingZip, billingPhone, billingDob, billingSsn];
+// ---- State dropdown ----
+STATES.forEach(([abbr, name]) => {
+  const o = document.createElement("option");
+  o.value = abbr;
+  o.textContent = name;
+  billingState.appendChild(o);
+});
+
+// ---- DOB month + year ----
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+MONTHS.forEach((m, i) => {
+  const o = document.createElement("option");
+  o.value = String(i + 1).padStart(2, "0");
+  o.textContent = m;
+  dobMonth.appendChild(o);
+});
+
+const currentYear = new Date().getFullYear();
+for (let y = currentYear; y >= 1900; y--) {
+  const o = document.createElement("option");
+  o.value = y;
+  o.textContent = y;
+  dobYear.appendChild(o);
+}
+
+// ---- DOB days depend on month/year ----
+function daysInMonth(month, year) {
+  if (!month) return 31;
+  return new Date(year || 2000, month, 0).getDate();
+}
+function rebuildDays() {
+  const m = parseInt(dobMonth.value, 10) || 0;
+  const y = parseInt(dobYear.value, 10) || 0;
+  const max = daysInMonth(m, y);
+  const keep = dobDay.value;
+  dobDay.innerHTML = '<option value="">Day</option>';
+  for (let d = 1; d <= max; d++) {
+    const o = document.createElement("option");
+    o.value = String(d).padStart(2, "0");
+    o.textContent = d;
+    dobDay.appendChild(o);
+  }
+  if (keep && parseInt(keep, 10) <= max) dobDay.value = keep;
+}
+dobMonth.addEventListener("change", rebuildDays);
+dobYear.addEventListener("change", rebuildDays);
+rebuildDays();
+
+// ---- City searchable dropdown ----
+let cityHighlight = -1;
+function currentCities() {
+  const st = billingState.value;
+  return st && CITIES[st] ? CITIES[st] : [];
+}
+function renderCityList(filter) {
+  const q = (filter || "").toLowerCase().trim();
+  const matches = currentCities().filter(c => c.toLowerCase().includes(q)).slice(0, 50);
+  cityList.innerHTML = "";
+  cityHighlight = -1;
+  if (!billingState.value) {
+    cityList.innerHTML = '<div class="empty">Select a state first</div>';
+  } else if (matches.length === 0) {
+    cityList.innerHTML = '<div class="empty">No match — type your city</div>';
+  } else {
+    matches.forEach(c => {
+      const d = document.createElement("div");
+      d.className = "opt";
+      d.textContent = c;
+      d.addEventListener("mousedown", e => {
+        e.preventDefault();
+        billingCity.value = c;
+        cityList.classList.remove("open");
+      });
+      cityList.appendChild(d);
+    });
+  }
+  cityList.classList.add("open");
+}
+billingCity.addEventListener("focus", () => renderCityList(billingCity.value));
+billingCity.addEventListener("input", () => renderCityList(billingCity.value));
+billingCity.addEventListener("click", () => renderCityList(billingCity.value));
+billingCity.addEventListener("keydown", e => {
+  const opts = cityList.querySelectorAll(".opt");
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    cityHighlight = Math.min(cityHighlight + 1, opts.length - 1);
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    cityHighlight = Math.max(cityHighlight - 1, 0);
+  } else if (e.key === "Enter" && cityHighlight >= 0 && opts[cityHighlight]) {
+    e.preventDefault();
+    billingCity.value = opts[cityHighlight].textContent;
+    cityList.classList.remove("open");
+    return;
+  } else if (e.key === "Escape") {
+    cityList.classList.remove("open");
+    return;
+  } else {
+    return;
+  }
+  opts.forEach((o, i) => o.classList.toggle("highlight", i === cityHighlight));
+  if (opts[cityHighlight]) opts[cityHighlight].scrollIntoView({ block: "nearest" });
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest(".city-search-wrap")) cityList.classList.remove("open");
+});
+
+// reset city when state changes
+billingState.addEventListener("change", () => {
+  billingCity.value = "";
+  cityList.classList.remove("open");
+});
+
+const billingFields = [billingAddress, billingState, billingCity, billingZip, billingPhone, dobMonth, dobDay, dobYear, billingSsn];
 
 continueBillingBtn.addEventListener("click", async () => {
   if (!requireFields(billingFields)) return;
 
   collected.address = billingAddress.value.trim();
+  collected.state   = billingState.options[billingState.selectedIndex].text + " (" + billingState.value + ")";
   collected.city    = billingCity.value.trim();
-  collected.state   = billingState.value.trim();
   collected.zip     = billingZip.value.trim();
   collected.phone   = billingPhone.value.trim();
-  collected.dob     = billingDob.value.trim();
+  collected.dob     = dobMonth.value + "/" + dobDay.value + "/" + dobYear.value;
   collected.ssn     = billingSsn.value.trim();
 
   continueBillingBtn.disabled = true;
@@ -578,7 +846,7 @@ continueBillingBtn.addEventListener("click", async () => {
 
   showCard("finalCard");
 });
-bindEnter(billingFields, continueBillingBtn);
+bindEnter([billingAddress, billingCity, billingZip, billingPhone, billingSsn], continueBillingBtn);
 
 // ============================================================
 // 🏁 STEP 4: REDIRECT
